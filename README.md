@@ -55,7 +55,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 5 | Logged in via **EC2 Instance Connect** (user `ubuntu`, Ubuntu 26.04) and ran `sudo apt update && sudo apt upgrade -y`; then `sudo reboot` | ✅ | install security fixes first. The upgrade installed a new Linux kernel, which only takes effect after a reboot |
 | — | *Paused for exams: instance **stopped** (Instance state → Stop). Restarted on 27 Nov 2026 (Instance state → Start); Elastic IP kept the same address* | ⏸️ | stopping = shutting down a laptop; files stay, and the computer itself costs nothing while off (disk + Elastic IP still cost a little) |
 | 6a | Added the Node.js 22 download source: `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash -` → *Repository configured successfully* | ✅ | Ubuntu's built-in Node is old; this tells `apt` where to get Node 22. It does not install Node yet |
-| 6b | Install Node 22, git, Nginx (`sudo apt install -y nodejs git nginx`), PM2, 1 GB swap | ⏳ | swap = disk used as spare RAM, since t3.micro has only 1 GB |
+| 6b | `sudo apt install -y nodejs git nginx`, checked with `node -v && npm -v && git --version && nginx -v` → **Node v22.23.5, npm 10.9.9, git 2.53.0, nginx 1.28.3** | ✅ | Node runs the backend (npm installs its libraries), git downloads the code from GitHub, Nginx is the front door |
+| 6c | Install PM2 (`sudo npm install -g pm2`) and add 1 GB swap | ⏳ | PM2 keeps the backend running 24/7; swap = disk used as spare RAM, since t3.micro has only 1 GB |
 | 7 | `git clone` this repo on the server, `npm ci --omit=dev` in `backend` | ⬜ | `--omit=dev` skips test-only packages |
 | 8 | Create `backend/.env` on the server (`chmod 600`) | ⬜ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
