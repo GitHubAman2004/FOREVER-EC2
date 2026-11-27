@@ -53,7 +53,9 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 3 | Allocated **Elastic IP `13.207.220.194`** and associated it with the instance | ✅ | the normal public IP changes on every stop/start, and a fixed one is needed for Atlas, DuckDNS and the frontend |
 | 4 | SSH rule for **EC2 Instance Connect**: prefix list `com.amazonaws.ap-south-1.ec2-instance-connect` (`pl-0fa83cebf909345ca`), description "browser terminal". Security group now has 4 inbound rules | ✅ | college and hostel wifi have different IPs, so *My IP* breaks when moving. The browser terminal works from any network, even if port 22 is blocked |
 | 5 | Logged in via **EC2 Instance Connect** (user `ubuntu`, Ubuntu 26.04) and ran `sudo apt update && sudo apt upgrade -y`; then `sudo reboot` | ✅ | install security fixes first. The upgrade installed a new Linux kernel, which only takes effect after a reboot |
-| 6 | Install Node 22, git, Nginx, PM2, 1 GB swap | ⬜ | swap = disk used as spare RAM, since t3.micro has only 1 GB |
+| — | *Paused for exams: instance **stopped** (Instance state → Stop). Restarted on 27 Nov 2026 (Instance state → Start); Elastic IP kept the same address* | ⏸️ | stopping = shutting down a laptop; files stay, and the computer itself costs nothing while off (disk + Elastic IP still cost a little) |
+| 6a | Added the Node.js 22 download source: `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash -` → *Repository configured successfully* | ✅ | Ubuntu's built-in Node is old; this tells `apt` where to get Node 22. It does not install Node yet |
+| 6b | Install Node 22, git, Nginx (`sudo apt install -y nodejs git nginx`), PM2, 1 GB swap | ⏳ | swap = disk used as spare RAM, since t3.micro has only 1 GB |
 | 7 | `git clone` this repo on the server, `npm ci --omit=dev` in `backend` | ⬜ | `--omit=dev` skips test-only packages |
 | 8 | Create `backend/.env` on the server (`chmod 600`) | ⬜ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
@@ -70,6 +72,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 - The Source dropdown offers two prefix lists: pick the plain `...ap-south-1.ec2-instance-connect` (IPv4), not the `...ipv6...` one. The server only has an IPv4 address.
 - The AWS "0.0.0.0/0" warning on HTTP/HTTPS is expected for a public website. It would only be a problem on SSH.
 - After `apt upgrade`, the message *"Pending kernel upgrade"* means a reboot is needed: `sudo reboot`, wait ~1 minute, then Connect again. The browser terminal disconnects during the reboot; that's normal.
+- Menu options under **Instance state** are grey until you tick the instance's checkbox.
+- To pause the project: tick the instance → Instance state → **Stop** (never *Terminate*, which deletes it). To continue: **Start**, wait for *3/3 checks passed*, then **Connect** → EC2 Instance Connect → user `ubuntu`.
 - Release the Elastic IP if the instance is ever deleted, otherwise it keeps costing money (about US$3–4/month).
 
 ## Project layout
