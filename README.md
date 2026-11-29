@@ -59,7 +59,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 6c | `sudo npm install -g pm2` → **PM2 7.1.2**. `free -h` showed **Mem 908Mi total, 441Mi available, Swap 0B** | ✅ | PM2 keeps the backend running 24/7, restarts it after crashes and reboots. `-g` = install as a command usable anywhere |
 | 6d | Added 1 GB swap (`fallocate` → `chmod 600` → `mkswap` → `swapon` → add to `/etc/fstab`). `free -h` → **Swap 1.0Gi** | ✅ | swap = part of the disk used as backup memory. With only ~440 MB free RAM, `npm install` could freeze the server |
 | 6e | Installed waiting updates (`sudo apt upgrade -y`) and restarted (`sudo reboot`) because the login screen said *System restart required*. After reconnecting: Ubuntu 26.04.1 LTS, disk 29% of 13.4 GB used, no restart warning | ✅ | finish updates while nothing important is running yet |
-| 7 | `git clone` this repo on the server, `npm ci --omit=dev` in `backend` | ⬜ | `--omit=dev` skips test-only packages |
+| 7a | `cd ~ && git clone https://github.com/GitHubAman2004/FOREVER-EC2.git` → 294 objects, 8.62 MiB. `ls ~/FOREVER-EC2` shows admin, backend, deploy, frontend and the docs. Swap still 1.0Gi after the restart | ✅ | copies the code from GitHub onto the server; the repo is public, so no password was needed |
+| 7b | `cd ~/FOREVER-EC2/backend && npm ci --omit=dev` | ⏳ | installs the backend's libraries (express, mongoose…) at the exact versions in `package-lock.json`; `--omit=dev` skips test-only tools |
 | 8 | Create `backend/.env` on the server (`chmod 600`) | ⬜ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
 | 10 | Start with PM2 (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`) | ⬜ | survives crashes and reboots |
