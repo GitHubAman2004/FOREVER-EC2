@@ -58,7 +58,7 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 6b | `sudo apt install -y nodejs git nginx`, checked with `node -v && npm -v && git --version && nginx -v` → **Node v22.23.5, npm 10.9.9, git 2.53.0, nginx 1.28.3** | ✅ | Node runs the backend (npm installs its libraries), git downloads the code from GitHub, Nginx is the front door |
 | 6c | `sudo npm install -g pm2` → **PM2 7.1.2**. `free -h` showed **Mem 908Mi total, 441Mi available, Swap 0B** | ✅ | PM2 keeps the backend running 24/7, restarts it after crashes and reboots. `-g` = install as a command usable anywhere |
 | 6d | Added 1 GB swap (`fallocate` → `chmod 600` → `mkswap` → `swapon` → add to `/etc/fstab`). `free -h` → **Swap 1.0Gi** | ✅ | swap = part of the disk used as backup memory. With only ~440 MB free RAM, `npm install` could freeze the server |
-| 6e | Installed the 15 waiting updates (`sudo apt upgrade -y`) and restarted (`sudo reboot`) because the login screen said *System restart required* | ⏳ | finish updates while nothing important is running yet |
+| 6e | Installed waiting updates (`sudo apt upgrade -y`) and restarted (`sudo reboot`) because the login screen said *System restart required*. After reconnecting: Ubuntu 26.04.1 LTS, disk 29% of 13.4 GB used, no restart warning | ✅ | finish updates while nothing important is running yet |
 | 7 | `git clone` this repo on the server, `npm ci --omit=dev` in `backend` | ⬜ | `--omit=dev` skips test-only packages |
 | 8 | Create `backend/.env` on the server (`chmod 600`) | ⬜ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
