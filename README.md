@@ -10,6 +10,8 @@ AWS EC2 version of [FOREVER-2FA](https://github.com/GitHubAman2004/FOREVER-2FA) 
 | Admin panel | **https://forever-aman.duckdns.org/admin/** |
 | Backend API (example) | https://forever-aman.duckdns.org/api/product/list |
 
+✅ **Status (Nov 2026):** fully working on AWS: website, 2FA email login, cart and orders, chatbot, admin panel, HTTPS.
+
 The server is only switched **on when needed** (see [Quick reference](#-quick-reference)). While it is stopped, these addresses don't load.
 
 ```
@@ -190,7 +192,7 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 13a | Code: `admin/vite.config.js` reads `VITE_BASE_PATH` (`/admin/` on EC2, `/` locally); `admin/src/main.jsx` sets `<BrowserRouter basename>` from it. Added `deploy/build-frontends.sh` and `deploy/nginx-forever-full.conf`; both builds and all routes tested before pushing | ✅ | the admin app must know it lives under `/admin/`, otherwise its files and pages point to the wrong place |
 | 13b | On the server: `cd ~/FOREVER-EC2 && git pull` (5 files), then `bash deploy/build-frontends.sh` → website and admin built (admin: *built in 3.07s*), copied to `/var/www/forever/site`, *==> done* | ✅ | builds both React apps and copies them to `/var/www/forever/site` (Nginx can't read inside `/home/ubuntu`) |
 | 13c | `sudo cp deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx` → *syntax is ok / test is successful*, reloaded | ✅ | website `/`, admin `/admin/`, API `/api/`, http→https redirect, gzip compression, 1-year caching of built files |
-| 13d | Test in the browser: website, http→https, login with 2FA email, cart + COD order, chatbot, admin login + orders + add product | ⏳ waiting for test results | test orders/products also appear on the Render site (shared database); delete them afterwards |
+| 13d | Test in the browser: website, http→https, login with 2FA email, cart + COD order, chatbot, admin login + orders + add product | ✅ everything worked | test orders/products also appear on the Render site (shared database); delete them afterwards |
 | 14 | After the demo: create new keys (MongoDB password, Gmail app password, Brevo, Gemini, Groq, Cloudinary, Stripe/Razorpay test keys, long random `JWT_SECRET`, stronger admin password) and update them on **both** Render and EC2 | ⬜ | the old keys were shared in screenshots/chat |
 
 ### Lessons learned
