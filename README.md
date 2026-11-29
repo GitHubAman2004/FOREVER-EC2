@@ -47,6 +47,8 @@ Visitor's browser
 
 **Stop the server** (to save money): tick the instance → **Instance state → Stop**. Never *Terminate* (that deletes it).
 
+**Nothing to change after Stop/Start:** the Elastic IP keeps the address `13.207.220.194`, so DuckDNS (`forever-aman.duckdns.org → 13.207.220.194`), the HTTPS certificate and the website settings all stay valid. Only if the Elastic IP is ever *released* would the address change; then update the IP on duckdns.org.
+
 **Log in to the server**: tick the instance → **Connect** → *EC2 Instance Connect* → user `ubuntu` → **Connect**. Every login starts in the home folder (`~`).
 
 **Useful commands on the server**
