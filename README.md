@@ -60,8 +60,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 6d | Added 1 GB swap (`fallocate` → `chmod 600` → `mkswap` → `swapon` → add to `/etc/fstab`). `free -h` → **Swap 1.0Gi** | ✅ | swap = part of the disk used as backup memory. With only ~440 MB free RAM, `npm install` could freeze the server |
 | 6e | Installed waiting updates (`sudo apt upgrade -y`) and restarted (`sudo reboot`) because the login screen said *System restart required*. After reconnecting: Ubuntu 26.04.1 LTS, disk 29% of 13.4 GB used, no restart warning | ✅ | finish updates while nothing important is running yet |
 | 7a | `cd ~ && git clone https://github.com/GitHubAman2004/FOREVER-EC2.git` → 294 objects, 8.62 MiB. `ls ~/FOREVER-EC2` shows admin, backend, deploy, frontend and the docs. Swap still 1.0Gi after the restart | ✅ | copies the code from GitHub onto the server; the repo is public, so no password was needed |
-| 7b | `cd ~/FOREVER-EC2/backend && npm ci --omit=dev` | ⏳ | installs the backend's libraries (express, mongoose…) at the exact versions in `package-lock.json`; `--omit=dev` skips test-only tools |
-| 8 | Create `backend/.env` on the server (`chmod 600`) | ⬜ | secrets are never in GitHub |
+| 7b | `cd ~/FOREVER-EC2/backend && npm ci --omit=dev` → **added 228 packages in 6s**; `ls` shows `node_modules` | ✅ | installs the backend's libraries (express, mongoose…) at the exact versions in `package-lock.json`; `--omit=dev` skips test-only tools |
+| 8 | Create `backend/.env` on the server (`chmod 600`), values copied from Render → Environment | ⏳ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
 | 10 | Start with PM2 (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`) | ⬜ | survives crashes and reboots |
 | 11 | Nginx reverse proxy | ⬜ | |
@@ -78,6 +78,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 - After `apt upgrade`, the message *"Pending kernel upgrade"* means a reboot is needed: `sudo reboot`, wait ~1 minute, then Connect again. The browser terminal disconnects during the reboot; that's normal.
 - Menu options under **Instance state** are grey until you tick the instance's checkbox.
 - To pause the project: tick the instance → Instance state → **Stop** (never *Terminate*, which deletes it). To continue: **Start**, wait for *3/3 checks passed*, then **Connect** → EC2 Instance Connect → user `ubuntu`.
+- `npm ci` printed *deprecated* warnings and *14 vulnerabilities*. These come from older library versions (e.g. multer 1.x). The install still worked. Do **not** run `npm audit fix --force` on the server: it can jump to new major versions and break the app. Fix later on the laptop (e.g. upgrade multer to 2.x), test, push, then `git pull` on the server.
+- Ignore the *New major version of npm available* notice for now; the npm that came with Node 22 is fine.
 - Release the Elastic IP if the instance is ever deleted, otherwise it keeps costing money (about US$3–4/month).
 
 ## Project layout
