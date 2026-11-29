@@ -1,14 +1,87 @@
 # FOREVER-EC2
 
-AWS EC2 version of [FOREVER-2FA](https://github.com/GitHubAman2004/FOREVER-2FA) (which stays on Render). Deployment steps: [DEPLOY-EC2.md](DEPLOY-EC2.md).
+AWS EC2 version of [FOREVER-2FA](https://github.com/GitHubAman2004/FOREVER-2FA) (which stays on Render). Forever e-commerce store (customer site, admin panel and Node/Express backend) with two-factor login: after the password is checked, a 6 digit code is emailed to the user and must be entered to finish signing in.
 
-Forever e-commerce store (customer site, admin panel and Node/Express backend) with two-factor login: after the password is checked, a 6 digit code is emailed to the user and must be entered to finish signing in.
+## 🌐 Live on AWS
 
-📘 **New here or debugging login/email?** Read [LEARNING-NOTES.md](LEARNING-NOTES.md). It walks through every problem we hit getting 2FA working on the live site, how each was fixed, and where every setting lives.
+| What | Address |
+|---|---|
+| Shop website | **https://forever-aman.duckdns.org** |
+| Admin panel | **https://forever-aman.duckdns.org/admin/** |
+| Backend API (example) | https://forever-aman.duckdns.org/api/product/list |
 
-☁️ **Hosting the backend on AWS EC2?** Follow [DEPLOY-EC2.md](DEPLOY-EC2.md) (Ubuntu + Nginx + PM2 + HTTPS).
+The server is only switched **on when needed** (see [Quick reference](#-quick-reference)). While it is stopped, these addresses don't load.
 
-🎓 **Resume bullet explained line by line (for interviews):** [RESUME-BULLET-EXPLAINED.md](RESUME-BULLET-EXPLAINED.md)
+```
+Visitor's browser
+      │  https://forever-aman.duckdns.org   (DuckDNS name → 13.207.220.194)
+      ▼
+┌──────── AWS EC2 · t3.micro · Ubuntu 26.04 · Mumbai · Elastic IP 13.207.220.194 ────────┐
+│ Security group: 80 + 443 open to all · 22 (SSH) only my IP + EC2 Instance Connect     │
+│                                                                                       │
+│  Nginx  (HTTPS certificate from Let's Encrypt, http → https, gzip, caching)           │
+│    ├── /          → shop website files   (/var/www/forever/site)                      │
+│    ├── /admin/    → admin panel files    (/var/www/forever/site/admin)                │
+│    └── /api/...   → Node/Express backend on 127.0.0.1:4000 (kept alive by PM2)        │
+└───────────────────────────────────────────────────────────────────────────────────────┘
+      │
+      ├─▶ MongoDB Atlas (same database as the Render version)
+      ├─▶ Cloudinary (images), Stripe / Razorpay (payments)
+      ├─▶ Gemini + Groq (chatbot)
+      └─▶ Brevo / Gmail (2FA emails)
+```
+
+## 📚 Other documents
+
+- [DEPLOY-EC2.md](DEPLOY-EC2.md): every command to build this setup again from zero.
+- [RESUME-BULLET-EXPLAINED.md](RESUME-BULLET-EXPLAINED.md): the resume line explained word by word, for interviews.
+- [LEARNING-NOTES.md](LEARNING-NOTES.md): the story of getting 2FA email login working on the Render version.
+
+## ⚡ Quick reference
+
+**Start the server** (e.g. ~5 minutes before a demo)
+1. AWS console → region **Asia Pacific (Mumbai)** → EC2 → Instances → tick `i-049d820a77b433ca6` → **Instance state → Start**.
+2. Wait for **Running** and **3/3 checks passed** (1–2 min). Nginx and the backend (PM2) start by themselves. Nothing to type.
+
+**Stop the server** (to save money): tick the instance → **Instance state → Stop**. Never *Terminate* (that deletes it).
+
+**Log in to the server**: tick the instance → **Connect** → *EC2 Instance Connect* → user `ubuntu` → **Connect**. Every login starts in the home folder (`~`).
+
+**Useful commands on the server**
+
+| Command | What it does |
+|---|---|
+| `pm2 status` | is the backend running? (`online`) |
+| `pm2 logs forever-backend` | live backend logs (Ctrl+C to leave) |
+| `pm2 restart forever-backend` | restart the backend, e.g. after editing `backend/.env` |
+| `curl http://localhost:4000` | backend answers `API Working` |
+| `sudo nginx -t && sudo systemctl reload nginx` | test and apply Nginx settings |
+| `sudo tail -n 50 /var/log/nginx/error.log` | Nginx errors |
+| `free -h` | memory and swap |
+| `sudo certbot renew --dry-run` | check the HTTPS certificate can renew |
+
+**Put new code live** (after pushing changes to this repo)
+```bash
+cd ~/FOREVER-EC2 && git pull
+```
+```bash
+cd ~/FOREVER-EC2/backend && npm ci --omit=dev && pm2 restart forever-backend
+```
+```bash
+bash ~/FOREVER-EC2/deploy/build-frontends.sh
+```
+(Only the parts that changed are needed: the 2nd line for backend changes, the 3rd for website or admin changes.)
+
+**Where things live on the server**
+
+| Thing | Location |
+|---|---|
+| Code | `/home/ubuntu/FOREVER-EC2` |
+| Backend secrets | `/home/ubuntu/FOREVER-EC2/backend/.env` (locked with `chmod 600`, never in GitHub) |
+| Built website + admin | `/var/www/forever/site` |
+| Nginx settings | `/etc/nginx/sites-available/forever-api` (copy of `deploy/nginx-forever-full.conf`) |
+| HTTPS certificate | `/etc/letsencrypt/live/forever-aman.duckdns.org/` (renews automatically) |
+| PM2 saved app list | `/home/ubuntu/.pm2/dump.pm2` (started at boot by `pm2-ubuntu.service`) |
 
 ## 📓 AWS deployment journal
 
@@ -45,7 +118,7 @@ Both backends run **at the same time**, on purpose:
    curl -o /dev/null -s -w "Render: %{time_total} s\n" https://<render-backend-url>/api/product/list
    ```
    ```bash
-   curl -o /dev/null -s -w "EC2: %{time_total} s\n" https://<ec2-domain>/api/product/list
+   curl -o /dev/null -s -w "EC2: %{time_total} s\n" https://forever-aman.duckdns.org/api/product/list
    ```
 3. Or in the browser: open DevTools (Cmd+Option+I) → **Network** tab → load each URL → compare the **Time** column.
 4. Run both again straight away: now both are fast, which proves the difference is the sleep, not the code (both run the same code and use the same MongoDB database).
@@ -112,12 +185,13 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 12a | Free domain from DuckDNS (signed in with Google, passed the reCaptcha): **`forever-aman.duckdns.org` → `13.207.220.194`** | ✅ |
 | 12b | `http://forever-aman.duckdns.org` opened in the browser (API Working). Set `server_name forever-aman.duckdns.org;` with `sudo sed -i …`, `nginx -t` OK, reloaded | ✅ |
 | 12c | `sudo apt install -y certbot python3-certbot-nginx`, then `sudo certbot --nginx -d forever-aman.duckdns.org` (email, agree to terms Y, share email N) → **Successfully deployed certificate … enabled HTTPS on https://forever-aman.duckdns.org**. Certificate in `/etc/letsencrypt/live/forever-aman.duckdns.org/`, expires **2027-02-27**, auto-renewal scheduled | ✅ | Let's Encrypt = free certificate issuer; certbot gets the certificate, edits the Nginx file for port 443, and renews it automatically every ~60–90 days |
-| 12d | Browser check: `https://forever-aman.duckdns.org` showed 🔒 + API Working; `sudo certbot renew --dry-run` | ✅ | | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
+| 12d | Browser check: `https://forever-aman.duckdns.org` showed 🔒 + API Working; `sudo certbot renew --dry-run` → *all simulated renewals succeeded* | ✅ | HTTPS encrypts passwords and 2FA codes; browsers also block an `https://` page from calling an `http://` API (mixed content) |
 | 13 | **Decision: plan A** — serve the website and admin panel from EC2 with Nginx (matches the resume line *"Nginx to serve the frontend"*), instead of new Vercel projects | ✅ | one domain for everything: no CORS setup, one HTTPS certificate, no extra Vercel projects |
 | 13a | Code: `admin/vite.config.js` reads `VITE_BASE_PATH` (`/admin/` on EC2, `/` locally); `admin/src/main.jsx` sets `<BrowserRouter basename>` from it. Added `deploy/build-frontends.sh` and `deploy/nginx-forever-full.conf`; both builds and all routes tested before pushing | ✅ | the admin app must know it lives under `/admin/`, otherwise its files and pages point to the wrong place |
 | 13b | On the server: `cd ~/FOREVER-EC2 && git pull` (5 files), then `bash deploy/build-frontends.sh` → website and admin built (admin: *built in 3.07s*), copied to `/var/www/forever/site`, *==> done* | ✅ | builds both React apps and copies them to `/var/www/forever/site` (Nginx can't read inside `/home/ubuntu`) |
 | 13c | `sudo cp deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx` → *syntax is ok / test is successful*, reloaded | ✅ | website `/`, admin `/admin/`, API `/api/`, http→https redirect, gzip compression, 1-year caching of built files |
-| 13d | Test in the browser: website, login with 2FA email, cart/order, chatbot, admin login + add product | ⏳ | |
+| 13d | Test in the browser: website, http→https, login with 2FA email, cart + COD order, chatbot, admin login + orders + add product | ⏳ waiting for test results | test orders/products also appear on the Render site (shared database); delete them afterwards |
+| 14 | After the demo: create new keys (MongoDB password, Gmail app password, Brevo, Gemini, Groq, Cloudinary, Stripe/Razorpay test keys, long random `JWT_SECRET`, stronger admin password) and update them on **both** Render and EC2 | ⬜ | the old keys were shared in screenshots/chat |
 
 ### Lessons learned
 

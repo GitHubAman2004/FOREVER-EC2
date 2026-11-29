@@ -1,18 +1,17 @@
-# Running the backend on AWS EC2
+# Running the shop on AWS EC2
 
-This repo (`FOREVER-EC2`) is the AWS copy of the project. The original `FOREVER-2FA` repo keeps running on Render + Vercel, untouched. This guide puts the Express backend (`backend/`) on an AWS EC2 server, and the frontend and admin panel get their own Vercel projects pointing at it.
+This repo (`FOREVER-EC2`) is the AWS copy of the project. The original `FOREVER-2FA` repo keeps running on Render + Vercel, untouched. This guide puts **everything** on one AWS EC2 server: the Express backend, the shop website and the admin panel, behind Nginx with HTTPS.
 
 ```
-Browser ──HTTPS──▶ Vercel (frontend, admin)
-   │
-   └────HTTPS──▶ EC2 Ubuntu server
-                  ├─ Nginx  (ports 80/443, public)   ← "reverse proxy"
-                  │     └─▶ Node/Express on 127.0.0.1:4000 (private, kept alive by PM2)
-                  └─ Redis (optional, local cache)
-                        │
-                        ├─▶ MongoDB Atlas (database)
-                        ├─▶ Cloudinary, Stripe, Razorpay, Gemini, Groq
-                        └─▶ Brevo / Gmail (2FA emails)
+Browser ──HTTPS──▶ forever-aman.duckdns.org (EC2 Ubuntu server, 13.207.220.194)
+                  └─ Nginx  (ports 80/443, public)
+                        ├─ /        → shop website   (built React files)
+                        ├─ /admin/  → admin panel    (built React files)
+                        └─ /api/    → Node/Express on 127.0.0.1:4000 (private, kept alive by PM2)
+                                        │
+                                        ├─▶ MongoDB Atlas (database)
+                                        ├─▶ Cloudinary, Stripe, Razorpay, Gemini, Groq
+                                        └─▶ Brevo / Gmail (2FA emails)
 ```
 
 ## Words used in this guide
@@ -223,7 +222,7 @@ Open `http://YOUR_IP/` in a browser: it should say **API Working**.
 
 The config also raises the upload limit to 20 MB (`client_max_body_size`). Without it, adding a product with images in the admin panel fails with **413 Request Entity Too Large**, because Nginx's default limit is 1 MB.
 
-## Step 11: HTTPS (required, Vercel is HTTPS)
+## Step 11: HTTPS
 
 Your frontend is `https://...vercel.app`. Browsers block an HTTPS page from calling an `http://` API (**mixed content**), so the backend needs HTTPS too. Certificates need a domain name, not a bare IP.
 
@@ -231,44 +230,51 @@ Your frontend is `https://...vercel.app`. Browsers block an HTTPS page from call
 1. Sign in at [duckdns.org](https://www.duckdns.org), create a subdomain, e.g. `forever-api`, and set its IP to `YOUR_IP`.
 2. Put the domain in the Nginx config:
    ```bash
-   sudo sed -i 's/server_name _;/server_name forever-api.duckdns.org;/' /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx
+   sudo sed -i 's/server_name _;/server_name forever-aman.duckdns.org;/' /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx
    ```
 3. Get the certificate (certbot edits the Nginx file and sets up auto-renewal):
    ```bash
    sudo apt install -y certbot python3-certbot-nginx
    ```
    ```bash
-   sudo certbot --nginx -d forever-api.duckdns.org
+   sudo certbot --nginx -d forever-aman.duckdns.org
    ```
    Enter your email, agree, and choose to redirect HTTP to HTTPS.
 
-Open `https://forever-api.duckdns.org/`: **API Working** with a padlock. (If you own a real domain, add an **A record** pointing to `YOUR_IP` and use that instead.)
+Open `https://forever-aman.duckdns.org/`: **API Working** with a padlock. (If you own a real domain, add an **A record** pointing to `YOUR_IP` and use that instead.)
 
-## Step 12: New Vercel projects for the frontend and admin
+## Step 12: Serve the website and admin panel from EC2
 
-Don't edit the existing Vercel projects: they belong to the Render version (`FOREVER-2FA`), and changing them would move the live site. Create two **new** projects from this repo instead:
+The admin panel is built to live under `/admin/` (`admin/vite.config.js` reads `VITE_BASE_PATH`, and `admin/src/main.jsx` passes it to `BrowserRouter` as `basename`). The build script writes `frontend/.env` and `admin/.env` itself (only the public backend address and the public Razorpay key id), builds both apps and copies them to `/var/www/forever/site`, because Nginx can't read files inside `/home/ubuntu`.
 
-1. Vercel → **Add New → Project** → import `GitHubAman2004/FOREVER-EC2`.
-2. **Root Directory:** `frontend` (for the second project: `admin`).
-3. **Environment Variables:**
-   ```
-   VITE_BACKEND_URL=https://forever-api.duckdns.org
-   ```
-   The frontend also needs `VITE_RAZORPAY_KEY_ID` (same value as the old project).
-4. **Deploy.** Vite copies `VITE_` variables into the JavaScript at **build** time, so if you change one later, **Redeploy**.
+```bash
+cd ~/FOREVER-EC2 && git pull
+```
+```bash
+bash ~/FOREVER-EC2/deploy/build-frontends.sh
+```
+Ends with `==> done: website at https://forever-aman.duckdns.org/  admin at https://forever-aman.duckdns.org/admin/`.
 
-Now test on the live site: sign up, log in (2FA code arrives), add to cart, place an order, use the chatbot, and add a product from the admin panel.
+## Step 13: Final Nginx settings
 
-## Step 13: Two independent copies
+`deploy/nginx-forever-full.conf` replaces the first API-only file. It keeps the certificate lines certbot created and adds: website at `/`, admin at `/admin/`, API at `/api/`, http→https redirect, gzip compression and 1-year caching for the built (hashed) files.
+
+```bash
+sudo cp ~/FOREVER-EC2/deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx
+```
+
+Then test in the browser: the website, login with the 2FA email code, a cart + Cash on Delivery order, the chatbot, and the admin panel (login, orders, add a product with an image).
+
+## Two independent copies
 
 | | Render version | AWS version |
 |---|---|---|
 | Repo | `FOREVER-2FA` | `FOREVER-EC2` |
 | Backend | Render | EC2 (`13.207.220.194`) |
-| Frontend/admin | existing Vercel projects | new Vercel projects |
-| Database | MongoDB Atlas | the same Atlas database (or a new one, see below) |
+| Website / admin | existing Vercel projects | Nginx on the same EC2 server |
+| Database | MongoDB Atlas | the same Atlas database |
 
-Both backends can use the same `MONGODB_URI`, so products, users and orders are shared. If you want the AWS copy completely separate, create a second database in Atlas and use its URI in the EC2 `.env`.
+Both backends use the same `MONGODB_URI`, so products, users and orders are shared. To make the AWS copy completely separate, create a second database in Atlas and use its URI in the EC2 `.env`.
 
 ## Updating the backend later
 
