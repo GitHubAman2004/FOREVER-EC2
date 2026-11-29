@@ -116,7 +116,7 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 13 | **Decision: plan A** — serve the website and admin panel from EC2 with Nginx (matches the resume line *"Nginx to serve the frontend"*), instead of new Vercel projects | ✅ | one domain for everything: no CORS setup, one HTTPS certificate, no extra Vercel projects |
 | 13a | Code: `admin/vite.config.js` reads `VITE_BASE_PATH` (`/admin/` on EC2, `/` locally); `admin/src/main.jsx` sets `<BrowserRouter basename>` from it. Added `deploy/build-frontends.sh` and `deploy/nginx-forever-full.conf`; both builds and all routes tested before pushing | ✅ | the admin app must know it lives under `/admin/`, otherwise its files and pages point to the wrong place |
 | 13b | On the server: `cd ~/FOREVER-EC2 && git pull` (5 files), then `bash deploy/build-frontends.sh` → website and admin built (admin: *built in 3.07s*), copied to `/var/www/forever/site`, *==> done* | ✅ | builds both React apps and copies them to `/var/www/forever/site` (Nginx can't read inside `/home/ubuntu`) |
-| 13c | `sudo cp ~/FOREVER-EC2/deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api`, `sudo nginx -t && sudo systemctl reload nginx` | ⏳ | website `/`, admin `/admin/`, API `/api/`, http→https redirect, gzip compression, 1-year caching of built files |
+| 13c | `sudo cp deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api && sudo nginx -t && sudo systemctl reload nginx` → *syntax is ok / test is successful*, reloaded | ✅ | website `/`, admin `/admin/`, API `/api/`, http→https redirect, gzip compression, 1-year caching of built files |
 | 13d | Test in the browser: website, login with 2FA email, cart/order, chatbot, admin login + add product | ⏳ | |
 
 ### Lessons learned
