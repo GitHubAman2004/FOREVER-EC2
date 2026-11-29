@@ -107,7 +107,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 10d | Reboot test: `sudo reboot`, reconnected, ran only `pm2 status ; curl http://localhost:4000` → `forever-backend` **online**, uptime 27s, 0 restarts, **API Working** | ✅ | proves the backend comes back by itself after the instance is started |
 | 11a | Nginx: `sudo cp ~/FOREVER-EC2/deploy/nginx-forever-api.conf /etc/nginx/sites-available/forever-api`; `sudo ln -s … /etc/nginx/sites-enabled/`; `sudo rm -f /etc/nginx/sites-enabled/default`; `sudo nginx -t` → *syntax is ok / test is successful*; `sudo systemctl reload nginx` | ✅ |
 | 11b | Opened in the laptop browser: `http://13.207.220.194/` → **API Working**; `http://13.207.220.194/api/product/list` → `{"success":true,"products":[…]}` from MongoDB (browser shows *Not Secure* = plain HTTP) | ✅ | Nginx listens on the public port 80 and passes requests to Node on the private port 4000 |
-| 12 | Free domain (DuckDNS) + HTTPS (certbot) | ⏳ | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
+| 12a | Free domain from DuckDNS (signed in with Google, passed the reCaptcha): **`forever-aman.duckdns.org` → `13.207.220.194`** | ✅ |
+| 12b | Open `http://forever-aman.duckdns.org` in the browser; set `server_name forever-aman.duckdns.org;` in the Nginx file; `sudo apt install -y certbot python3-certbot-nginx`; `sudo certbot --nginx -d forever-aman.duckdns.org` | ⏳ | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
 | 13 | New Vercel projects (root `frontend` / `admin`) with `VITE_BACKEND_URL` = the EC2 domain | ⬜ | don't touch the old Vercel projects, which serve the Render version |
 
 ### Lessons learned
@@ -128,6 +129,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 - `pm2 start ecosystem.config.cjs` from the home folder fails with *File ecosystem.config.cjs not found*. Use the full path `~/FOREVER-EC2/backend/ecosystem.config.cjs`.
 - `ln -s` run a second time says *Already exists*; because of `&&`, the part after it is then skipped. Check with `ls -l /etc/nginx/sites-enabled/` (should show only `forever-api -> /etc/nginx/sites-available/forever-api`).
 - `/api/product/list` also sends each product's chatbot `embedding` (hundreds of numbers per product), which makes the response large and slower on both Render and EC2. Possible later improvement (in both repos, to keep the demo fair): `productModel.find({}).select('-embedding')` in `listProducts`.
+- DuckDNS message *"error: ip address … was already 13.207.220.194 not updated"* is not a real error: it means the IP was already correct.
+- The DuckDNS **token** works like a password for the DuckDNS account. Don't share it; if it leaks, regenerate it on duckdns.org.
 - In the new MongoDB Atlas layout, *Network Access* is under **SECURITY → Database & Network Access → IP Access List** (left menu).
 - Don't copy Render's `REDIS_URL` (`redis://red-…:6379`): it is Render's *internal* Redis address and can't be reached from AWS. Leave `REDIS_URL` empty (the app then skips caching and reads from MongoDB), or install Redis on the EC2 server later and use `redis://127.0.0.1:6379`.
 - Secrets were shared in screenshots/chat while setting up `.env`. Once the AWS version works, create new keys (MongoDB password, Gmail app password, Brevo, Gemini, Groq, Cloudinary, Stripe/Razorpay test keys, a long random `JWT_SECRET`, a stronger admin password) and update them on both Render and EC2.
