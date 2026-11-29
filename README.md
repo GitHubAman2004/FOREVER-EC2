@@ -61,7 +61,7 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 6e | Installed waiting updates (`sudo apt upgrade -y`) and restarted (`sudo reboot`) because the login screen said *System restart required*. After reconnecting: Ubuntu 26.04.1 LTS, disk 29% of 13.4 GB used, no restart warning | ✅ | finish updates while nothing important is running yet |
 | 7a | `cd ~ && git clone https://github.com/GitHubAman2004/FOREVER-EC2.git` → 294 objects, 8.62 MiB. `ls ~/FOREVER-EC2` shows admin, backend, deploy, frontend and the docs. Swap still 1.0Gi after the restart | ✅ | copies the code from GitHub onto the server; the repo is public, so no password was needed |
 | 7b | `cd ~/FOREVER-EC2/backend && npm ci --omit=dev` → **added 228 packages in 6s**; `ls` shows `node_modules` | ✅ | installs the backend's libraries (express, mongoose…) at the exact versions in `package-lock.json`; `--omit=dev` skips test-only tools |
-| 8 | Create `backend/.env` on the server (`chmod 600`), values copied from Render → Environment | ⏳ | secrets are never in GitHub |
+| 8 | Create `backend/.env` on the server with one paste (`cat > .env <<'EOF' … EOF`), values copied from Render → Environment, plus `PORT=4000`; then `chmod 600 .env` | ⏳ | secrets are never in GitHub |
 | 9 | Add `13.207.220.194` to MongoDB Atlas → Network Access | ⬜ | Atlas only accepts listed IPs |
 | 10 | Start with PM2 (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`) | ⬜ | survives crashes and reboots |
 | 11 | Nginx reverse proxy | ⬜ | |
@@ -81,6 +81,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 - `npm ci` printed *deprecated* warnings and *14 vulnerabilities*. These come from older library versions (e.g. multer 1.x). The install still worked. Do **not** run `npm audit fix --force` on the server: it can jump to new major versions and break the app. Fix later on the laptop (e.g. upgrade multer to 2.x), test, push, then `git pull` on the server.
 - Ignore the *New major version of npm available* notice for now; the npm that came with Node 22 is fine.
 - Every new Connect starts in the home folder (`~`). Before working on the backend, run `cd ~/FOREVER-EC2/backend`. The prompt shows where you are: `ubuntu@ip-...:~$` = home, `ubuntu@ip-...:~/FOREVER-EC2/backend$` = backend folder. Running `cp .env.example .env` in the home folder fails with *cannot stat '.env.example'*.
+- Don't copy Render's `REDIS_URL` (`redis://red-…:6379`): it is Render's *internal* Redis address and can't be reached from AWS. Leave `REDIS_URL` empty (the app then skips caching and reads from MongoDB), or install Redis on the EC2 server later and use `redis://127.0.0.1:6379`.
+- Secrets were shared in screenshots/chat while setting up `.env`. Once the AWS version works, create new keys (MongoDB password, Gmail app password, Brevo, Gemini, Groq, Cloudinary, Stripe/Razorpay test keys, a long random `JWT_SECRET`, a stronger admin password) and update them on both Render and EC2.
 - Release the Elastic IP if the instance is ever deleted, otherwise it keeps costing money (about US$3–4/month).
 
 ## Project layout
