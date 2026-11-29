@@ -23,7 +23,7 @@ What happened while moving this project to AWS, in order, and **why** each thing
 |---|---|---|
 | Repo | FOREVER-2FA | FOREVER-EC2 |
 | Backend | Render | AWS EC2 |
-| Frontend / admin | existing Vercel projects | new Vercel projects (to be created) |
+| Frontend / admin | existing Vercel projects | served by **Nginx on EC2**: website at `/`, admin at `/admin/` |
 
 ### 🎯 Goal: show the teacher Render vs EC2 (cold start)
 
@@ -78,6 +78,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 
 | File | What it is | Why |
 |---|---|---|
+| `deploy/build-frontends.sh` | builds the website and admin panel on the server and copies them to `/var/www/forever/site` | one command instead of many; writes `frontend/.env` and `admin/.env` itself (only the public backend URL and public Razorpay key id) |
+| `deploy/nginx-forever-full.conf` | final Nginx settings: website + admin + API + HTTPS | replaces the first, API-only `nginx-forever-api.conf` |
 | `DEPLOY-EC2.md` | step-by-step deployment guide | so every step can be repeated |
 | `backend/ecosystem.config.cjs` | PM2 settings | keeps Node running, restarts it after crashes or reboots. `.cjs` because `package.json` uses ES modules |
 | `deploy/nginx-forever-api.conf` | Nginx settings | Nginx takes public traffic on ports 80/443 and passes it to Node on port 4000. Raises the upload limit to 20 MB, because product images failed with the 1 MB default |
@@ -110,8 +112,12 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 12a | Free domain from DuckDNS (signed in with Google, passed the reCaptcha): **`forever-aman.duckdns.org` → `13.207.220.194`** | ✅ |
 | 12b | `http://forever-aman.duckdns.org` opened in the browser (API Working). Set `server_name forever-aman.duckdns.org;` with `sudo sed -i …`, `nginx -t` OK, reloaded | ✅ |
 | 12c | `sudo apt install -y certbot python3-certbot-nginx`, then `sudo certbot --nginx -d forever-aman.duckdns.org` (email, agree to terms Y, share email N) → **Successfully deployed certificate … enabled HTTPS on https://forever-aman.duckdns.org**. Certificate in `/etc/letsencrypt/live/forever-aman.duckdns.org/`, expires **2027-02-27**, auto-renewal scheduled | ✅ | Let's Encrypt = free certificate issuer; certbot gets the certificate, edits the Nginx file for port 443, and renews it automatically every ~60–90 days |
-| 12d | Browser check: `https://forever-aman.duckdns.org` shows 🔒 + API Working; `http://…` redirects to `https://…`; `sudo certbot renew --dry-run` succeeds | ⏳ | | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
-| 13 | New Vercel projects (root `frontend` / `admin`) with `VITE_BACKEND_URL` = the EC2 domain | ⬜ | don't touch the old Vercel projects, which serve the Render version |
+| 12d | Browser check: `https://forever-aman.duckdns.org` showed 🔒 + API Working; `sudo certbot renew --dry-run` | ✅ | | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
+| 13 | **Decision: plan A** — serve the website and admin panel from EC2 with Nginx (matches the resume line *"Nginx to serve the frontend"*), instead of new Vercel projects | ✅ | one domain for everything: no CORS setup, one HTTPS certificate, no extra Vercel projects |
+| 13a | Code: `admin/vite.config.js` reads `VITE_BASE_PATH` (`/admin/` on EC2, `/` locally); `admin/src/main.jsx` sets `<BrowserRouter basename>` from it. Added `deploy/build-frontends.sh` and `deploy/nginx-forever-full.conf`; both builds and all routes tested before pushing | ✅ | the admin app must know it lives under `/admin/`, otherwise its files and pages point to the wrong place |
+| 13b | On the server: `cd ~/FOREVER-EC2 && git pull`, `bash ~/FOREVER-EC2/deploy/build-frontends.sh` | ⏳ | builds both React apps and copies them to `/var/www/forever/site` (Nginx can't read inside `/home/ubuntu`) |
+| 13c | `sudo cp ~/FOREVER-EC2/deploy/nginx-forever-full.conf /etc/nginx/sites-available/forever-api`, `sudo nginx -t && sudo systemctl reload nginx` | ⏳ | website `/`, admin `/admin/`, API `/api/`, http→https redirect, gzip compression, 1-year caching of built files |
+| 13d | Test in the browser: website, login with 2FA email, cart/order, chatbot, admin login + add product | ⏳ | |
 
 ### Lessons learned
 
