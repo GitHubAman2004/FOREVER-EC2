@@ -25,6 +25,33 @@ What happened while moving this project to AWS, in order, and **why** each thing
 | Backend | Render | AWS EC2 |
 | Frontend / admin | existing Vercel projects | new Vercel projects (to be created) |
 
+### 🎯 Goal: show the teacher Render vs EC2 (cold start)
+
+Both backends run **at the same time**, on purpose:
+
+| | Render (free plan) | AWS EC2 |
+|---|---|---|
+| When nobody has visited for ~15 minutes | the server **goes to sleep** | stays **always on** |
+| First visit after that | Render must wake it up first: **~50–90 seconds** ("cold start") | answers in **under a second** |
+| Later visits | fast | fast |
+
+**Cold start** = the delay while a sleeping server is started up again before it can answer. Users see a spinner for over a minute, and many leave.
+
+**How to run the demo**
+
+1. Don't open the Render site for at least 20 minutes, so it falls asleep.
+2. On the laptop, open Terminal and time the same API on both (`-w "%{time_total}"` prints how many seconds the whole request took):
+   ```bash
+   curl -o /dev/null -s -w "Render: %{time_total} s\n" https://<render-backend-url>/api/product/list
+   ```
+   ```bash
+   curl -o /dev/null -s -w "EC2: %{time_total} s\n" https://<ec2-domain>/api/product/list
+   ```
+3. Or in the browser: open DevTools (Cmd+Option+I) → **Network** tab → load each URL → compare the **Time** column.
+4. Run both again straight away: now both are fast, which proves the difference is the sleep, not the code (both run the same code and use the same MongoDB database).
+
+Both backends share one MongoDB database, so products, users and orders are the same on both. When keys are changed later, update them on **both** Render and EC2.
+
 ### Why move the backend to EC2
 
 | Problem on Render's free plan | How EC2 solves it |
