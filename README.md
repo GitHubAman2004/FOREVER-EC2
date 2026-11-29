@@ -90,7 +90,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 7b | `cd ~/FOREVER-EC2/backend && npm ci --omit=dev` → **added 228 packages in 6s**; `ls` shows `node_modules` | ✅ | installs the backend's libraries (express, mongoose…) at the exact versions in `package-lock.json`; `--omit=dev` skips test-only tools |
 | 8 | Created `backend/.env` with one paste (`cat > .env <<'EOF' … EOF`), values from Render → Environment, plus `PORT=4000`; moved it into `backend/`; `chmod 600 .env` (`-rw-------`); 19 filled variables; Stripe key fixed in nano; check `grep -c '•' .env` → `0` | ✅ | secrets are never in GitHub |
 | 9 | Checked MongoDB Atlas → **Security → Database & Network Access → IP Access List**: `0.0.0.0/0` (Allow All) is already **Active**, so EC2 is allowed; nothing added | ✅ | Atlas only accepts listed IPs. `0.0.0.0/0` = every address. Safer later: add `13.207.220.194` and the Render addresses, then remove `0.0.0.0/0` |
-| 10 | Start with PM2 (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`) | ⬜ | survives crashes and reboots |
+| 10a | First test by hand: `node server.js` → *REDIS_URL not set, caching disabled* / **Server started on PORT : 4000** / **DB Connected**; stopped with Ctrl+C | ✅ | proves the keys and the database connection work before handing it to PM2 |
+| 10b | Start with PM2 (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`) | ⬜ | survives crashes and reboots |
 | 11 | Nginx reverse proxy | ⬜ | |
 | 12 | Free domain (DuckDNS) + HTTPS (certbot) | ⬜ | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
 | 13 | New Vercel projects (root `frontend` / `admin`) with `VITE_BACKEND_URL` = the EC2 domain | ⬜ | don't touch the old Vercel projects, which serve the Render version |
