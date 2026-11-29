@@ -104,8 +104,8 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 | 10a | First test by hand: `node server.js` → *REDIS_URL not set, caching disabled* / **Server started on PORT : 4000** / **DB Connected**; stopped with Ctrl+C | ✅ | proves the keys and the database connection work before handing it to PM2 |
 | 10b | `pm2 start ~/FOREVER-EC2/backend/ecosystem.config.cjs` (full path, works from any folder) → `forever-backend` **online**, 0 restarts, ~50–77 MB memory | ✅ | runs the backend in the background, separate from the terminal window |
 | 10c | `curl http://localhost:4000` → **API Working**. `pm2 save` → saved in `/home/ubuntu/.pm2/dump.pm2`. `sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u ubuntu --hp /home/ubuntu` → created `pm2-ubuntu.service`, *Command successfully executed* | ✅ | `pm2 save` = remember which apps to run; `pm2 startup` = Ubuntu (systemd) starts PM2 at every boot, and PM2 then runs `pm2 resurrect` to bring the saved apps back |
-| 10d | Reboot test: `sudo reboot`, reconnect, `pm2 status` + `curl http://localhost:4000` without starting anything by hand | ⏳ | proves the backend comes back by itself after the instance is started |
-| 11 | Nginx reverse proxy | ⬜ | |
+| 10d | Reboot test: `sudo reboot`, reconnected, ran only `pm2 status ; curl http://localhost:4000` → `forever-backend` **online**, uptime 27s, 0 restarts, **API Working** | ✅ | proves the backend comes back by itself after the instance is started |
+| 11 | Nginx reverse proxy: copy `deploy/nginx-forever-api.conf` to `/etc/nginx/sites-available/forever-api`, enable it, remove the default site, `sudo nginx -t`, reload; open `http://13.207.220.194/` | ⏳ | Nginx listens on the public port 80 and passes requests to Node on the private port 4000 |
 | 12 | Free domain (DuckDNS) + HTTPS (certbot) | ⬜ | the Vercel site is HTTPS, and browsers block calls from it to an `http://` API (mixed content) |
 | 13 | New Vercel projects (root `frontend` / `admin`) with `VITE_BACKEND_URL` = the EC2 domain | ⬜ | don't touch the old Vercel projects, which serve the Render version |
 
