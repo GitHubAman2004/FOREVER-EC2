@@ -80,6 +80,7 @@ Trade-off: we now look after the server ourselves (updates, restarts, security).
 - To pause the project: tick the instance → Instance state → **Stop** (never *Terminate*, which deletes it). To continue: **Start**, wait for *3/3 checks passed*, then **Connect** → EC2 Instance Connect → user `ubuntu`.
 - `npm ci` printed *deprecated* warnings and *14 vulnerabilities*. These come from older library versions (e.g. multer 1.x). The install still worked. Do **not** run `npm audit fix --force` on the server: it can jump to new major versions and break the app. Fix later on the laptop (e.g. upgrade multer to 2.x), test, push, then `git pull` on the server.
 - Ignore the *New major version of npm available* notice for now; the npm that came with Node 22 is fine.
+- Every new Connect starts in the home folder (`~`). Before working on the backend, run `cd ~/FOREVER-EC2/backend`. The prompt shows where you are: `ubuntu@ip-...:~$` = home, `ubuntu@ip-...:~/FOREVER-EC2/backend$` = backend folder. Running `cp .env.example .env` in the home folder fails with *cannot stat '.env.example'*.
 - Release the Elastic IP if the instance is ever deleted, otherwise it keeps costing money (about US$3–4/month).
 
 ## Project layout
