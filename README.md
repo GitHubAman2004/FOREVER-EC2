@@ -52,6 +52,17 @@ Both backends run **at the same time**, on purpose:
 
 Both backends share one MongoDB database, so products, users and orders are the same on both. When keys are changed later, update them on **both** Render and EC2.
 
+### 🔌 How the server is used: on only when needed
+
+The EC2 server is **not** left on all the time. The plan:
+
+1. Before using it (e.g. before the demo): AWS console → tick the instance → **Instance state → Start**. Wait ~2 minutes for *Running* and *3/3 checks passed*.
+2. On boot, **PM2 starts the backend automatically** (set up with `pm2 save` + `pm2 startup`) and **Nginx starts automatically** (Ubuntu does this by default). No login or commands needed.
+3. While the server is on, the backend is always awake, so every request (including the first) answers in well under a second.
+4. When finished: **Instance state → Stop**. The computer itself costs nothing while stopped (only the disk and the Elastic IP, a few dollars a month). The address stays `13.207.220.194`.
+
+Note: while the instance is **stopped**, the EC2 URL doesn't load at all (it isn't slow, it's off). So for the demo, start it a few minutes before class.
+
 ### Why move the backend to EC2
 
 | Problem on Render's free plan | How EC2 solves it |
